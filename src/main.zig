@@ -2,6 +2,8 @@ const std = @import("std");
 
 const Color = struct { u8, u8, u8 };
 
+var use_colors = true;
+
 const Colored_String = struct {
     text: []const u8,
     color: Color,
@@ -19,10 +21,10 @@ const Colored_String = struct {
         const background = "\x1b[48" ++ color_format;
         const ansi_reset = "\x1b[0m";
 
-        try w.print(foreground, self.color);
-        try w.print(background, self.color);
+        if (use_colors) try w.print(foreground, self.color);
+        if (use_colors) try w.print(background, self.color);
         try w.print("{s}", .{ self.text });
-        try w.print(ansi_reset, .{});
+        if (use_colors) try w.print(ansi_reset, .{});
     }
 };
 
@@ -33,19 +35,19 @@ const pink = Color{245, 169, 184};
 const white = Color{255, 255, 255};
 
 const trans_flag = [_]Colored_String {
-    Colored_String.new(flag_line, blue),
-    Colored_String.new(flag_line, pink),
-    Colored_String.new(flag_line, white),
-    Colored_String.new(flag_line, pink),
-    Colored_String.new(flag_line, blue),
+    .{ .text = flag_line, .color = blue },
+    .{ .text = flag_line, .color = pink },
+    .{ .text = flag_line, .color = white },
+    .{ .text = flag_line, .color = pink },
+    .{ .text = flag_line, .color = blue },
 };
 
 const lesbian_flag = [_]Colored_String {
-    Colored_String.new(flag_line, Color{213, 45, 0}),
-    Colored_String.new(flag_line, Color{239, 118, 39}),
-    Colored_String.new(flag_line, Color{255, 255, 255}),
-    Colored_String.new(flag_line, Color{181, 86, 144}),
-    Colored_String.new(flag_line, Color{163, 2, 98}),
+    .{ .text = flag_line, .color = Color{213, 45, 0} },
+    .{ .text = flag_line, .color = Color{239, 118, 39} },
+    .{ .text = flag_line, .color = Color{255, 255, 255} },
+    .{ .text = flag_line, .color = Color{181, 86, 144} },
+    .{ .text = flag_line, .color = Color{163, 2, 98} },
 };
 
 pub fn main(init: std.process.Init) !void {
@@ -56,6 +58,11 @@ pub fn main(init: std.process.Init) !void {
 
     var fwriter = std.Io.File.stdout().writer(init.io, &buf);
     const w = &fwriter.interface;
+
+    const no_color = if (init.environ_map.get("NO_COLOR")) |v| v.len > 0 else false;
+    const clicolor_force = if (init.environ_map.get("CLICOLOR_FORCE")) |v| v.len > 0 else false;
+    const mode = try std.Io.Terminal.Mode.detect(init.io, .stdout(), no_color, clicolor_force);
+    use_colors = mode != .no_color;
 
     for (trans_flag, lesbian_flag) |trans_part, lesbian_part| {
         try w.print("{f}" ++ space_between ++ "{f}\n", .{ trans_part, lesbian_part });
